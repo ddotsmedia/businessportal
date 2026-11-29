@@ -52,6 +52,8 @@ jobs:
       - run: pnpm typecheck
 
       - run: pnpm test
+        env:
+          DATABASE_URL: postgresql://portal:portal@localhost:5432/portal
 
       - run: pnpm build
 

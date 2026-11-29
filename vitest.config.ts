@@ -10,7 +10,7 @@ export default defineConfig({
       '**/.next/**',
     ],
     env: {
-      DATABASE_URL: 'postgresql://portal:portal@localhost:5433/portal',
+      DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://portal:portal@localhost:5433/portal',
     },
   },
 });
