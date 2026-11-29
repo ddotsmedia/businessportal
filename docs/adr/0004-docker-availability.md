@@ -1,17 +1,16 @@
 # ADR 0004: Docker Daemon Availability
 
 ## Status
-Accepted (environmental constraint)
+Accepted
 
 ## Context
-Docker Desktop is required to run `docker compose up` for local development and final health check verification.
+Docker is required for `docker compose up` (local integration environment and health check). The Postgres test database runs on host port 5433.
 
 ## Decision
-- Scaffold creation uses `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` (all local, no Docker)
-- Docker Compose serves as the integration environment for health checks
-- If Docker is unavailable, the health check exit gate cannot be verified until Docker is started manually
+- Scaffold checks run locally without Docker: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
+- Docker Compose is the integration environment; health check at `http://localhost:3100/api/health`
+- DB tests (`packages/db/**/__tests__`) run under Vitest against the compose Postgres on port 5433 and are included in `pnpm test`
 
 ## Consequences
-- Phase 0 scaffolding can complete without Docker running
-- Final health check requires Docker Desktop running
-- Docker Daemon status is environmental, not project-specific
+- DB tests require Docker Desktop running and `docker compose up -d db`
+- Without Docker, DB tests fail fast rather than being skipped
