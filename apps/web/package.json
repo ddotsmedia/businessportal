@@ -13,6 +13,7 @@
   "dependencies": {
     "@businessportal/db": "workspace:*",
     "@businessportal/ui": "workspace:*",
+    "better-auth": "^1.7.30",
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

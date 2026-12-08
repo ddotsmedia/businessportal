@@ -26,7 +26,9 @@ describe.skipIf(!hasDatabase)('RLS tenant isolation', () => {
     const b = await prisma.tenant.create({ data: { name: 'B', slug: slugB } });
     tenantA = a.id;
     tenantB = b.id;
-    const user = await prisma.user.create({ data: { email: `rls-${Date.now()}@test.local` } });
+    const user = await prisma.user.create({
+      data: { id: `rls-user-${Date.now()}`, name: 'RLS Test', email: `rls-${Date.now()}@test.local`, updatedAt: new Date() },
+    });
     userId = user.id;
     await prisma.membership.create({ data: { tenantId: tenantA, userId, role: 'owner' } });
     await prisma.membership.create({ data: { tenantId: tenantB, userId, role: 'member' } });
