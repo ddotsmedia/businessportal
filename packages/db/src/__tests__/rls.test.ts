@@ -7,7 +7,9 @@ const hasDatabase = !!process.env.DATABASE_URL;
 async function asTenant<T>(tenantId: string, fn: (tx: typeof prisma) => Promise<T>) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe('SET LOCAL ROLE app_runtime');
-    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    await tx.$queryRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
+    const [ctx] = await tx.$queryRaw<{ v: string | null }[]>`SELECT current_setting('app.tenant_id', true) AS v`;
+    if (ctx?.v !== tenantId) throw new Error(`tenant context not applied: got ${ctx?.v} want ${tenantId}`);
     return fn(tx as unknown as typeof prisma);
   });
 }
