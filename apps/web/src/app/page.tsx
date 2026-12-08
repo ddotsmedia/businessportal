@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Button } from '@businessportal/ui';
 
 export default function Home() {
@@ -10,8 +11,8 @@ export default function Home() {
         <p className="text-lg text-muted-foreground">
           Production-shaped monorepo with Next.js, Postgres, and workers
         </p>
-        <Button variant="default" size="lg">
-          Get Started
+        <Button variant="default" size="lg" asChild>
+          <Link href="/sign-in">Get Started</Link>
         </Button>
       </div>
     </main>
