@@ -40,6 +40,11 @@ export default function SignIn() {
           <Button variant="outline" onClick={() => authClient.signOut().then(() => setSignedInAs(null))}>
             Sign out
           </Button>
+          <div>
+            <Link href="/" className="text-sm underline">
+              Back to home
+            </Link>
+          </div>
         </div>
       </main>
     );
