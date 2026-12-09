@@ -30,6 +30,7 @@ export default function SignIn() {
       return;
     }
     setSignedInAs(email);
+    window.location.assign('/dashboard');
   }
 
   if (isPending) return null;
