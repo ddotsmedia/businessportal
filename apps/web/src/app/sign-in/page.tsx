@@ -10,6 +10,7 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
+  const { data: session, isPending } = authClient.useSession();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,12 +32,15 @@ export default function SignIn() {
     setSignedInAs(email);
   }
 
-  if (signedInAs) {
+  if (isPending) return null;
+  const currentEmail = session?.user.email ?? signedInAs;
+
+  if (currentEmail) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
         <div className="space-y-4 text-center">
           <h1 className="text-3xl font-bold text-foreground">Signed in</h1>
-          <p className="text-muted-foreground">{signedInAs}</p>
+          <p className="text-muted-foreground">{currentEmail}</p>
           <Button variant="outline" onClick={() => authClient.signOut().then(() => setSignedInAs(null))}>
             Sign out
           </Button>
