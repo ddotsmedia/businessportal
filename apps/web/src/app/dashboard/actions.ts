@@ -12,6 +12,11 @@ export async function createCompany(formData: FormData) {
   const name = String(formData.get('name') ?? '').trim();
   if (name.length < 2 || name.length > 80) throw new Error('Company name must be 2-80 characters');
 
+  const existing = await prisma.membership.findFirst({
+    where: { userId: session.user.id, role: 'owner', tenant: { name } },
+  });
+  if (existing) redirect('/dashboard');
+
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'company';
   const slug = `${base}-${Math.random().toString(36).slice(2, 8)}`;
 
