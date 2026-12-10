@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { withTenant } from '../../../lib/tenant-db';
 import { resolveShareToken } from '../../../lib/quote-share';
+import { createContractFromQuote } from '../../../lib/contracts';
 
 // Customer decision through a secure link. No login; the token is the credential.
 export async function decideFromLink(token: string, formData: FormData) {
@@ -22,6 +23,7 @@ export async function decideFromLink(token: string, formData: FormData) {
     await db.quotation.update({ where: { id: target.quotationId }, data: { status } });
 
     if (status === 'accepted') {
+      await createContractFromQuote(db, target.tenantId, quotation);
       const count = await db.quotationVersion.count({ where: { quotationId: target.quotationId } });
       await db.quotationVersion.create({
         data: {

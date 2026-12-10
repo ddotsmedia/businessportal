@@ -6,6 +6,7 @@ import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
 import { addCustomer, addQuotation, addQuotationLine, setQuotationStatus, setQuotationVatRate } from './actions';
 import { createQuoteShareLink } from './share-actions';
+import { addRenewalAsset } from './actions';
 
 export default async function CompanyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ share?: string }> }) {
   const { share } = await searchParams;
@@ -15,8 +16,18 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
   if (!(await isMember(id, session.user.id))) redirect('/dashboard');
 
   const tenant = await prisma.tenant.findUnique({ where: { id }, select: { name: true } });
-  const { customers, quotations } = await withTenant(id, async (db) => ({
+  const { customers, quotations, contracts, dueReminders } = await withTenant(id, async (db) => ({
     customers: await db.customer.findMany({ orderBy: { createdAt: 'desc' } }),
+    contracts: await db.contract.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { customer: { select: { name: true } }, assets: { orderBy: { renewalDate: 'asc' } } },
+    }),
+    dueReminders: await db.renewalReminder.findMany({
+      where: { sentAt: null },
+      include: { asset: { select: { name: true, kind: true } } },
+      orderBy: { dueDate: 'asc' },
+      take: 50,
+    }),
     quotations: await db.quotation.findMany({
       orderBy: { createdAt: 'desc' },
       include: { customer: { select: { name: true } }, lines: { orderBy: { createdAt: 'asc' } }, versions: { select: { versionNo: true } } },
@@ -48,6 +59,53 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
             Customer link (shown once): <code>{`/q/${share}`}</code>
           </p>
         )}
+        <h2 className="text-lg font-semibold text-foreground">Contracts</h2>
+        {contracts.length === 0 ? (
+          <p className="text-muted-foreground">No contracts yet. Accepting a quote creates one.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {contracts.map((c) => (
+              <li key={c.id} className="px-4 py-3">
+                <p className="font-medium text-foreground">{c.title} · {c.customer.name}</p>
+                <p className="text-sm text-muted-foreground">{c.currency} {c.amount.toString()} · {c.status}</p>
+                <ul className="mt-1 text-sm">
+                  {c.assets.map((a) => (
+                    <li key={a.id}>{a.kind.toUpperCase()}: {a.name} · renews {a.renewalDate.toISOString().slice(0, 10)}</li>
+                  ))}
+                </ul>
+                <form action={addRenewalAsset.bind(null, id)} className="mt-2 flex flex-wrap gap-2">
+                  <input type="hidden" name="contractId" value={c.id} />
+                  <select name="kind" className="rounded-md border border-border bg-background px-2 py-1 text-sm">
+                    <option value="domain">Domain</option>
+                    <option value="ssl">SSL</option>
+                    <option value="hosting">Hosting</option>
+                    <option value="amc">AMC</option>
+                  </select>
+                  <input name="name" required minLength={2} maxLength={120} placeholder="Name e.g. example.ae"
+                    className="rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                  <input name="renewalDate" type="date" required
+                    className="rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                  <button type="submit" className="text-sm underline">Add asset</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <h2 className="text-lg font-semibold text-foreground">Renewal reminders (60/30/14/7 days before)</h2>
+        {dueReminders.length === 0 ? (
+          <p className="text-muted-foreground">No pending reminders.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border text-sm">
+            {dueReminders.map((r) => (
+              <li key={r.id} className="flex justify-between px-4 py-2">
+                <span>{r.asset.kind.toUpperCase()}: {r.asset.name}</span>
+                <span className="text-muted-foreground">{r.offsetDays} days before {r.dueDate.toISOString().slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <h2 className="text-lg font-semibold text-foreground">Quotations</h2>
         {quotations.length === 0 ? (
           <p className="text-muted-foreground">No quotations yet.</p>
