@@ -10,7 +10,7 @@ export function hashToken(token: string) {
 // Returns the raw token once; only its hash is stored.
 export async function createShareLinkRecord(db: any, tenantId: string, quotationId: string) {
   const token = randomBytes(32).toString('base64url');
-  await db.quoteShareLink.create({
+  await db.quotationShareLink.create({
     data: {
       tenantId,
       quotationId,
@@ -24,7 +24,7 @@ export async function createShareLinkRecord(db: any, tenantId: string, quotation
 // Token lookup happens before tenant context is known, so it uses the owner client.
 // It returns only tenantId and quotationId; all reads and writes after this run under RLS.
 export async function resolveShareToken(token: string) {
-  const link = await prisma.quoteShareLink.findUnique({ where: { tokenHash: hashToken(token) } });
+  const link = await prisma.quotationShareLink.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!link || link.revokedAt || link.expiresAt < new Date()) return null;
   return { tenantId: link.tenantId, quotationId: link.quotationId };
 }
