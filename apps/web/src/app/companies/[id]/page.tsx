@@ -4,7 +4,7 @@ import { prisma } from '@businessportal/db';
 import { auth } from '../../../lib/auth';
 import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
-import { addCustomer } from './actions';
+import { addCustomer, addQuotation } from './actions';
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -13,9 +13,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   if (!(await isMember(id, session.user.id))) redirect('/dashboard');
 
   const tenant = await prisma.tenant.findUnique({ where: { id }, select: { name: true } });
-  const customers = await withTenant(id, (db) =>
-    db.customer.findMany({ orderBy: { createdAt: 'desc' } }),
-  );
+  const { customers, quotations } = await withTenant(id, async (db) => ({
+    customers: await db.customer.findMany({ orderBy: { createdAt: 'desc' } }),
+    quotations: await db.quotation.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { customer: { select: { name: true } } },
+    }),
+  }));
 
   return (
     <main className="min-h-screen bg-background p-6">
@@ -35,6 +39,37 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
               </li>
             ))}
           </ul>
+        )}
+
+        <h2 className="text-lg font-semibold text-foreground">Quotations</h2>
+        {quotations.length === 0 ? (
+          <p className="text-muted-foreground">No quotations yet.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {quotations.map((q) => (
+              <li key={q.id} className="flex justify-between px-4 py-3">
+                <span className="font-medium text-foreground">{q.title} · {q.customer.name}</span>
+                <span className="text-sm text-muted-foreground">{q.currency} {q.amount.toString()} · {q.status}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {customers.length > 0 && (
+          <form action={addQuotation.bind(null, id)} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+            <select name="customerId" required className="rounded-md border border-border bg-background px-3 py-2">
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <input name="title" required minLength={2} maxLength={160} placeholder="Quote title"
+              className="rounded-md border border-border bg-background px-3 py-2" />
+            <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Amount (AED)"
+              className="rounded-md border border-border bg-background px-3 py-2" />
+            <button type="submit" className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground">
+              Create quote
+            </button>
+          </form>
         )}
 
         <form action={addCustomer.bind(null, id)} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">

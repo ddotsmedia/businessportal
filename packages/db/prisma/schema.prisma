@@ -15,6 +15,7 @@ model Tenant {
   updatedAt DateTime @updatedAt
   memberships Membership[]
   customers   Customer[]
+  quotations  Quotation[]
 }
 
 model User {
@@ -113,7 +114,24 @@ model Customer {
   email     String?
   createdAt DateTime @default(now())
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  quotations Quotation[]
 
   @@index([tenantId])
   @@map("customer")
+}
+
+model Quotation {
+  id         String   @id @default(cuid())
+  tenantId   String
+  customerId String
+  title      String
+  amount     Decimal  @db.Decimal(14, 2)
+  currency   String   @default("AED")
+  status     String   @default("draft")
+  createdAt  DateTime @default(now())
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("quotation")
 }
