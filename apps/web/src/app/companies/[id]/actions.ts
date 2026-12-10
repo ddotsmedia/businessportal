@@ -62,3 +62,40 @@ export async function setQuotationStatus(tenantId: string, formData: FormData) {
   });
   revalidatePath(`/companies/${tenantId}`);
 }
+
+export async function addQuotationLine(tenantId: string, formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect('/sign-in');
+  if (!(await isMember(tenantId, session.user.id))) redirect('/dashboard');
+
+  const quotationId = String(formData.get('quotationId') ?? '');
+  const description = String(formData.get('description') ?? '').trim();
+  const quantity = Number(formData.get('quantity'));
+  const unitPrice = Number(formData.get('unitPrice'));
+  if (description.length < 2 || description.length > 200) throw new Error('Description must be 2-200 characters');
+  if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000) throw new Error('Quantity must be positive');
+  if (!Number.isFinite(unitPrice) || unitPrice < 0 || unitPrice > 999_999_999) throw new Error('Unit price must be zero or more');
+
+  await withTenant(tenantId, async (db) => {
+    // RLS limits these reads and writes to the tenant's own rows.
+    const quotation = await db.quotation.findFirst({ where: { id: quotationId } });
+    if (!quotation) throw new Error('Quotation not found');
+    if (quotation.status !== 'draft') throw new Error('Only draft quotations can change');
+
+    await db.quotationLine.create({
+      data: { tenantId, quotationId, description, quantity: quantity.toFixed(2), unitPrice: unitPrice.toFixed(2) },
+    });
+
+    // Total is computed on the server from the lines, never from the browser.
+    const lines = await db.quotationLine.findMany({ where: { quotationId } });
+    const totalCents = lines.reduce(
+      (sum, l) => sum + Math.round(Number(l.quantity) * 100) * Math.round(Number(l.unitPrice) * 100) / 100,
+      0,
+    );
+    await db.quotation.update({
+      where: { id: quotationId },
+      data: { amount: (totalCents / 100).toFixed(2) },
+    });
+  });
+  revalidatePath(`/companies/${tenantId}`);
+}
