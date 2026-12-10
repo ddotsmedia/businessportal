@@ -4,7 +4,7 @@ import { prisma } from '@businessportal/db';
 import { auth } from '../../../lib/auth';
 import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
-import { addCustomer, addQuotation } from './actions';
+import { addCustomer, addQuotation, setQuotationStatus } from './actions';
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -49,7 +49,16 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
             {quotations.map((q) => (
               <li key={q.id} className="flex justify-between px-4 py-3">
                 <span className="font-medium text-foreground">{q.title} · {q.customer.name}</span>
-                <span className="text-sm text-muted-foreground">{q.currency} {q.amount.toString()} · {q.status}</span>
+                <span className="flex items-center gap-3 text-sm text-muted-foreground">
+                  {q.currency} {q.amount.toString()} · {q.status}
+                  {q.status === 'draft' && (
+                    <form action={setQuotationStatus.bind(null, id)} className="flex gap-2">
+                      <input type="hidden" name="quotationId" value={q.id} />
+                      <button name="status" value="accepted" className="underline">Accept</button>
+                      <button name="status" value="rejected" className="underline">Reject</button>
+                    </form>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
