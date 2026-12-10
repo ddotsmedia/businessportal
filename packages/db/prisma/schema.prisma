@@ -116,6 +116,7 @@ model Customer {
   createdAt DateTime @default(now())
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   quotations Quotation[]
+  contracts  Contract[]
 
   @@index([tenantId])
   @@map("customer")
@@ -136,6 +137,7 @@ model Quotation {
   lines      QuotationLine[]
   versions   QuotationVersion[]
   shareLinks QuotationShareLink[]
+  contract   Contract?
 
   @@index([tenantId])
   @@map("quotation")
@@ -185,4 +187,52 @@ model QuotationShareLink {
 
   @@index([tenantId])
   @@map("quote_share_link")
+}
+
+model Contract {
+  id          String   @id @default(cuid())
+  tenantId    String
+  quotationId String   @unique
+  customerId  String
+  title       String
+  amount      Decimal  @db.Decimal(14, 2)
+  currency    String   @default("AED")
+  startDate   DateTime
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  assets      RenewalAsset[]
+
+  @@index([tenantId])
+  @@map("contract")
+}
+
+model RenewalAsset {
+  id          String    @id @default(cuid())
+  tenantId    String
+  contractId  String
+  kind        String
+  name        String
+  renewalDate DateTime
+  createdAt   DateTime  @default(now())
+  contract    Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  reminders   RenewalReminder[]
+
+  @@index([tenantId])
+  @@map("renewal_asset")
+}
+
+model RenewalReminder {
+  id          String       @id @default(cuid())
+  tenantId    String
+  assetId     String
+  dueDate     DateTime
+  offsetDays  Int
+  sentAt      DateTime?
+  asset       RenewalAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([assetId, dueDate, offsetDays])
+  @@index([tenantId])
+  @@map("renewal_reminder")
 }

@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '../../../lib/auth';
 import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
+import { createContractFromQuote, generateReminders } from '../../../lib/contracts';
 
 export async function addCustomer(tenantId: string, formData: FormData) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -68,6 +69,7 @@ export async function setQuotationStatus(tenantId: string, formData: FormData) {
 
     // Accepting freezes the current content as an immutable version.
     if (status === 'accepted') {
+      await createContractFromQuote(db, tenantId, quotation);
       const count = await db.quotationVersion.count({ where: { quotationId } });
       await db.quotationVersion.create({
         data: {
@@ -116,6 +118,30 @@ export async function addQuotationLine(tenantId: string, formData: FormData) {
     });
 
     await recomputeQuotationTotal(db, quotationId);
+  });
+  revalidatePath(`/companies/${tenantId}`);
+}
+
+export async function addRenewalAsset(tenantId: string, formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect('/sign-in');
+  if (!(await isMember(tenantId, session.user.id))) redirect('/dashboard');
+
+  const contractId = String(formData.get('contractId') ?? '');
+  const kind = String(formData.get('kind') ?? '');
+  const name = String(formData.get('name') ?? '').trim();
+  const renewalDate = new Date(String(formData.get('renewalDate') ?? ''));
+  if (!['domain', 'ssl', 'hosting', 'amc'].includes(kind)) throw new Error('Invalid asset type');
+  if (name.length < 2 || name.length > 120) throw new Error('Asset name must be 2-120 characters');
+  if (Number.isNaN(renewalDate.getTime())) throw new Error('Choose a renewal date');
+
+  await withTenant(tenantId, async (db) => {
+    const contract = await db.contract.findFirst({ where: { id: contractId } });
+    if (!contract) throw new Error('Contract not found');
+    const asset = await db.renewalAsset.create({
+      data: { tenantId, contractId, kind, name, renewalDate },
+    });
+    await generateReminders(db, tenantId, asset.id, renewalDate);
   });
   revalidatePath(`/companies/${tenantId}`);
 }
