@@ -46,3 +46,19 @@ export async function addQuotation(tenantId: string, formData: FormData) {
   });
   revalidatePath(`/companies/${tenantId}`);
 }
+
+export async function setQuotationStatus(tenantId: string, formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect('/sign-in');
+  if (!(await isMember(tenantId, session.user.id))) redirect('/dashboard');
+
+  const quotationId = String(formData.get('quotationId') ?? '');
+  const status = String(formData.get('status') ?? '');
+  if (!['accepted', 'rejected'].includes(status)) throw new Error('Invalid status');
+
+  await withTenant(tenantId, async (db) => {
+    // RLS limits this update to the tenant's own quotations.
+    await db.quotation.update({ where: { id: quotationId }, data: { status } });
+  });
+  revalidatePath(`/companies/${tenantId}`);
+}
