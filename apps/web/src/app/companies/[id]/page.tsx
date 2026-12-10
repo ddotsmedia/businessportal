@@ -4,7 +4,7 @@ import { prisma } from '@businessportal/db';
 import { auth } from '../../../lib/auth';
 import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
-import { addCustomer, addQuotation, addQuotationLine, setQuotationStatus } from './actions';
+import { addCustomer, addQuotation, addQuotationLine, setQuotationStatus, setQuotationVatRate } from './actions';
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -67,9 +67,21 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                       <button type="submit" className="text-sm underline">Add line</button>
                     </form>
                   )}
+                  {q.status === 'draft' && (
+                    <form action={setQuotationVatRate.bind(null, id)} className="mt-2 flex items-center gap-2 text-sm">
+                      <input type="hidden" name="quotationId" value={q.id} />
+                      <label className="text-muted-foreground">VAT</label>
+                      <select name="vatRate" defaultValue={q.vatRate.toString() === '0' ? '0' : '5'}
+                        className="rounded-md border border-border bg-background px-2 py-1">
+                        <option value="5">5%</option>
+                        <option value="0">0%</option>
+                      </select>
+                      <button type="submit" className="underline">Save VAT</button>
+                    </form>
+                  )}
                 </span>
                 <span className="flex items-center gap-3 text-sm text-muted-foreground">
-                  {q.currency} {q.amount.toString()} · {q.status}
+                  {q.currency} {q.amount.toString()} incl. {q.vatRate.toString()}% VAT · {q.status}
                   {q.status === 'draft' && (
                     <form action={setQuotationStatus.bind(null, id)} className="flex gap-2">
                       <input type="hidden" name="quotationId" value={q.id} />

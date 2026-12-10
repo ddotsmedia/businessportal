@@ -86,16 +86,41 @@ export async function addQuotationLine(tenantId: string, formData: FormData) {
       data: { tenantId, quotationId, description, quantity: quantity.toFixed(2), unitPrice: unitPrice.toFixed(2) },
     });
 
-    // Total is computed on the server from the lines, never from the browser.
-    const lines = await db.quotationLine.findMany({ where: { quotationId } });
-    const totalCents = lines.reduce(
-      (sum, l) => sum + Math.round(Number(l.quantity) * 100) * Math.round(Number(l.unitPrice) * 100) / 100,
-      0,
-    );
-    await db.quotation.update({
-      where: { id: quotationId },
-      data: { amount: (totalCents / 100).toFixed(2) },
-    });
+    await recomputeQuotationTotal(db, quotationId);
   });
   revalidatePath(`/companies/${tenantId}`);
+}
+
+export async function setQuotationVatRate(tenantId: string, formData: FormData) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) redirect('/sign-in');
+  if (!(await isMember(tenantId, session.user.id))) redirect('/dashboard');
+
+  const quotationId = String(formData.get('quotationId') ?? '');
+  const vatRate = Number(formData.get('vatRate'));
+  if (![0, 5].includes(vatRate)) throw new Error('VAT rate must be 0% or 5%');
+
+  await withTenant(tenantId, async (db) => {
+    const quotation = await db.quotation.findFirst({ where: { id: quotationId } });
+    if (!quotation) throw new Error('Quotation not found');
+    if (quotation.status !== 'draft') throw new Error('Only draft quotations can change');
+    await db.quotation.update({ where: { id: quotationId }, data: { vatRate: vatRate.toFixed(2) } });
+    await recomputeQuotationTotal(db, quotationId);
+  });
+  revalidatePath(`/companies/${tenantId}`);
+}
+
+// Stored amount = subtotal from lines + VAT, all in integer fils (1/100) to avoid float drift.
+async function recomputeQuotationTotal(db: any, quotationId: string) {
+  const quotation = await db.quotation.findFirst({ where: { id: quotationId } });
+  const lines = await db.quotationLine.findMany({ where: { quotationId } });
+  const subtotalFils = lines.reduce(
+    (sum: number, l: any) => sum + Math.round(Number(l.quantity) * 100) * Math.round(Number(l.unitPrice) * 100) / 100,
+    0,
+  );
+  const vatFils = Math.round((subtotalFils * Number(quotation.vatRate)) / 100);
+  await db.quotation.update({
+    where: { id: quotationId },
+    data: { amount: ((subtotalFils + vatFils) / 100).toFixed(2) },
+  });
 }

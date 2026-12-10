@@ -127,6 +127,7 @@ model Quotation {
   customerId String
   title      String
   amount     Decimal  @db.Decimal(14, 2)
+  vatRate    Decimal  @default(5) @db.Decimal(5, 2)
   currency   String   @default("AED")
   status     String   @default("draft")
   createdAt  DateTime @default(now())
