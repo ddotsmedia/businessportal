@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { prisma } from '@businessportal/db';
 import { auth } from '../../lib/auth';
+import Link from 'next/link';
 import { createCompany } from './actions';
 
 export default async function Dashboard() {
@@ -30,7 +31,7 @@ export default async function Dashboard() {
           <ul className="divide-y divide-border rounded-md border border-border">
             {memberships.map((m) => (
               <li key={m.id} className="flex items-center justify-between px-4 py-3">
-                <span className="font-medium text-foreground">{m.tenant.name}</span>
+                <Link href={`/companies/${m.tenantId}`} className="font-medium text-foreground underline">{m.tenant.name}</Link>
                 <span className="text-sm capitalize text-muted-foreground">{m.role}</span>
               </li>
             ))}

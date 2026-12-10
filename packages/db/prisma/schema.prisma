@@ -14,6 +14,7 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   memberships Membership[]
+  customers   Customer[]
 }
 
 model User {
@@ -103,4 +104,16 @@ model AuditEvent {
   createdAt   DateTime @default(now())
 
   @@index([tenantId, createdAt])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  email     String?
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("customer")
 }
