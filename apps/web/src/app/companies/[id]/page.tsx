@@ -5,8 +5,10 @@ import { auth } from '../../../lib/auth';
 import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
 import { addCustomer, addQuotation, addQuotationLine, setQuotationStatus, setQuotationVatRate } from './actions';
+import { createQuoteShareLink } from './share-actions';
 
-export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CompanyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ share?: string }> }) {
+  const { share } = await searchParams;
   const { id } = await params;
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect('/sign-in');
@@ -41,6 +43,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           </ul>
         )}
 
+        {share && (
+          <p className="rounded-md border border-border p-3 text-sm">
+            Customer link (shown once): <code>{`/q/${share}`}</code>
+          </p>
+        )}
         <h2 className="text-lg font-semibold text-foreground">Quotations</h2>
         {quotations.length === 0 ? (
           <p className="text-muted-foreground">No quotations yet.</p>
@@ -84,6 +91,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                   {q.currency} {q.amount.toString()} incl. {q.vatRate.toString()}% VAT · {q.status}
                   {q.versions.length > 0 && <span className="block text-xs">Frozen as v{q.versions.length}</span>}
                   <a className="block text-xs underline" href={`/companies/${id}/quotes/${q.id}/pdf`} target="_blank" rel="noreferrer">Download PDF</a>
+                  <form action={createQuoteShareLink.bind(null, id)}>
+                    <input type="hidden" name="quotationId" value={q.id} />
+                    <button type="submit" className="text-xs underline">Create customer link</button>
+                  </form>
                   {q.status === 'draft' && (
                     <form action={setQuotationStatus.bind(null, id)} className="flex gap-2">
                       <input type="hidden" name="quotationId" value={q.id} />

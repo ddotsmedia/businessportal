@@ -135,6 +135,7 @@ model Quotation {
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   lines      QuotationLine[]
   versions   QuotationVersion[]
+  shareLinks QuotationShareLink[]
 
   @@index([tenantId])
   @@map("quotation")
@@ -170,4 +171,18 @@ model QuotationVersion {
   @@unique([quotationId, versionNo])
   @@index([tenantId])
   @@map("quotation_version")
+}
+
+model QuotationShareLink {
+  id          String    @id @default(cuid())
+  tenantId    String
+  quotationId String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("quote_share_link")
 }
