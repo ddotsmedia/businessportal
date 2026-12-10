@@ -134,6 +134,7 @@ model Quotation {
   tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   lines      QuotationLine[]
+  versions   QuotationVersion[]
 
   @@index([tenantId])
   @@map("quotation")
@@ -153,4 +154,20 @@ model QuotationLine {
   @@index([tenantId])
   @@index([quotationId])
   @@map("quotation_line")
+}
+
+model QuotationVersion {
+  id          String    @id @default(cuid())
+  tenantId    String
+  quotationId String
+  versionNo   Int
+  amount      Decimal   @db.Decimal(14, 2)
+  vatRate     Decimal   @db.Decimal(5, 2)
+  snapshot    Json
+  createdAt   DateTime  @default(now())
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@unique([quotationId, versionNo])
+  @@index([tenantId])
+  @@map("quotation_version")
 }
