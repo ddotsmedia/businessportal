@@ -58,7 +58,36 @@ export async function setQuotationStatus(tenantId: string, formData: FormData) {
 
   await withTenant(tenantId, async (db) => {
     // RLS limits this update to the tenant's own quotations.
+    const quotation = await db.quotation.findFirst({
+      where: { id: quotationId },
+      include: { lines: { orderBy: { createdAt: 'asc' } } },
+    });
+    if (!quotation) throw new Error('Quotation not found');
+    if (quotation.status !== 'draft') throw new Error('Quotation is already decided');
     await db.quotation.update({ where: { id: quotationId }, data: { status } });
+
+    // Accepting freezes the current content as an immutable version.
+    if (status === 'accepted') {
+      const count = await db.quotationVersion.count({ where: { quotationId } });
+      await db.quotationVersion.create({
+        data: {
+          tenantId,
+          quotationId,
+          versionNo: count + 1,
+          amount: quotation.amount.toFixed(2),
+          vatRate: quotation.vatRate.toFixed(2),
+          snapshot: {
+            title: quotation.title,
+            currency: quotation.currency,
+            lines: quotation.lines.map((l: any) => ({
+              description: l.description,
+              quantity: l.quantity.toString(),
+              unitPrice: l.unitPrice.toString(),
+            })),
+          },
+        },
+      });
+    }
   });
   revalidatePath(`/companies/${tenantId}`);
 }
