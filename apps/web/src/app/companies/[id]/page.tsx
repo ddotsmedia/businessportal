@@ -83,6 +83,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 <span className="flex items-center gap-3 text-sm text-muted-foreground">
                   {q.currency} {q.amount.toString()} incl. {q.vatRate.toString()}% VAT · {q.status}
                   {q.versions.length > 0 && <span className="block text-xs">Frozen as v{q.versions.length}</span>}
+                  <a className="block text-xs underline" href={`/companies/${id}/quotes/${q.id}/pdf`} target="_blank" rel="noreferrer">Download PDF</a>
                   {q.status === 'draft' && (
                     <form action={setQuotationStatus.bind(null, id)} className="flex gap-2">
                       <input type="hidden" name="quotationId" value={q.id} />
