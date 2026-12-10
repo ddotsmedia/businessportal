@@ -4,7 +4,7 @@ import { prisma } from '@businessportal/db';
 import { auth } from '../../../lib/auth';
 import { isMember } from '../../../lib/membership';
 import { withTenant } from '../../../lib/tenant-db';
-import { addCustomer, addQuotation, setQuotationStatus } from './actions';
+import { addCustomer, addQuotation, addQuotationLine, setQuotationStatus } from './actions';
 
 export default async function CompanyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +17,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
     customers: await db.customer.findMany({ orderBy: { createdAt: 'desc' } }),
     quotations: await db.quotation.findMany({
       orderBy: { createdAt: 'desc' },
-      include: { customer: { select: { name: true } } },
+      include: { customer: { select: { name: true } }, lines: { orderBy: { createdAt: 'asc' } } },
     }),
   }));
 
@@ -48,7 +48,26 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           <ul className="divide-y divide-border rounded-md border border-border">
             {quotations.map((q) => (
               <li key={q.id} className="flex justify-between px-4 py-3">
-                <span className="font-medium text-foreground">{q.title} · {q.customer.name}</span>
+                <span className="font-medium text-foreground">
+                  {q.title} · {q.customer.name}
+                  {q.lines.map((l) => (
+                    <span key={l.id} className="block text-sm font-normal text-muted-foreground">
+                      {l.description}: {l.quantity.toString()} × {l.unitPrice.toString()}
+                    </span>
+                  ))}
+                  {q.status === 'draft' && (
+                    <form action={addQuotationLine.bind(null, id)} className="mt-2 flex flex-wrap gap-2">
+                      <input type="hidden" name="quotationId" value={q.id} />
+                      <input name="description" required minLength={2} maxLength={200} placeholder="Line item"
+                        className="rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                      <input name="quantity" type="number" step="0.01" min="0.01" required placeholder="Qty"
+                        className="w-20 rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                      <input name="unitPrice" type="number" step="0.01" min="0" required placeholder="Unit price"
+                        className="w-28 rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                      <button type="submit" className="text-sm underline">Add line</button>
+                    </form>
+                  )}
+                </span>
                 <span className="flex items-center gap-3 text-sm text-muted-foreground">
                   {q.currency} {q.amount.toString()} · {q.status}
                   {q.status === 'draft' && (

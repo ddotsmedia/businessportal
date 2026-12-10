@@ -16,6 +16,7 @@ model Tenant {
   memberships Membership[]
   customers   Customer[]
   quotations  Quotation[]
+  quotationLines QuotationLine[]
 }
 
 model User {
@@ -131,7 +132,24 @@ model Quotation {
   createdAt  DateTime @default(now())
   tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lines      QuotationLine[]
 
   @@index([tenantId])
   @@map("quotation")
+}
+
+model QuotationLine {
+  id          String   @id @default(cuid())
+  tenantId    String
+  quotationId String
+  description String
+  quantity    Decimal  @db.Decimal(14, 2)
+  unitPrice   Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([quotationId])
+  @@map("quotation_line")
 }
