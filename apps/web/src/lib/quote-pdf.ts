@@ -51,6 +51,5 @@ export async function renderQuotePdf(tenantId: string, quoteId: string) {
     ),
   );
 
-  const buffer = await renderToBuffer(doc as any);
   return renderToBuffer(doc as any);
 }
